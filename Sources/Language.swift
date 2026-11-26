@@ -6,6 +6,11 @@ enum Language: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Used in the instructions for the suggestion model.
+    var englishName: String {
+        Locale(identifier: "en").localizedString(forLanguageCode: rawValue) ?? rawValue
+    }
+
     /// Shown in the language menu.
     var name: String {
         switch self {

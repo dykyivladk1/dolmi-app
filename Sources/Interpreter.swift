@@ -12,6 +12,13 @@ final class Interpreter: ObservableObject {
     @Published private(set) var level: Float = 0
     @Published private(set) var headphones = true
     @Published var problem: String?
+    /// True while the running (or last) session prompts the user with things to say.
+    @Published private(set) var assisting = false
+    @Published private(set) var suggestions: [Suggestion] = []
+    /// A suggestion request is on its way.
+    @Published private(set) var thinking = false
+    @Published private(set) var suggestionProblem: String?
+    @Published private(set) var userSpeaking = false
 
     /// The translation costs money per minute, so a forgotten session ends by itself.
     private let sessionLimit: TimeInterval = 60 * 60
@@ -29,6 +36,20 @@ final class Interpreter: ObservableObject {
     private var showOriginal = false
     private var useHeadsetMic = false
     private var interrupted = false
+
+    /// What was said in this session only; the screen may still show older text.
+    private var heard = ""
+    private var translated = ""
+    private var context = ""
+    private var partnerLanguage = Language.de
+    private var earlier: [String] = []
+    private var pauseTask: Task<Void, Never>?
+    private var suggestionTask: Task<Void, Never>?
+    /// Since when there is speech no suggestion has answered yet.
+    private var unansweredSince: Date?
+    private var utterance = ""
+    private var lastHeard = Date.distantPast
+    private var speakerTask: Task<Void, Never>?
 
     init() {
         audio.onInput = { [weak self] data, level in
@@ -66,6 +87,16 @@ final class Interpreter: ObservableObject {
         language = UserDefaults.standard.string(forKey: "targetLanguage").flatMap(Language.init) ?? .ru
         showOriginal = UserDefaults.standard.bool(forKey: "showOriginal")
         useHeadsetMic = UserDefaults.standard.bool(forKey: "useHeadsetMic")
+        assisting = UserDefaults.standard.bool(forKey: "suggestions")
+        context = (UserDefaults.standard.string(forKey: "conversationContext") ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        partnerLanguage = UserDefaults.standard.string(forKey: "partnerLanguage").flatMap(Language.init) ?? .de
+        heard = ""
+        translated = ""
+        earlier = []
+        suggestions = []
+        suggestionProblem = nil
+        utterance = ""
         retries = 0
         interrupted = false
         do {
@@ -81,6 +112,7 @@ final class Interpreter: ObservableObject {
             self?.problem = "Прошёл час, перевод остановлен. Нажми кнопку, чтобы продолжить."
         }
         openClient()
+        if assisting { requestSuggestions() }
     }
 
     private func startAudio() throws {
@@ -91,7 +123,7 @@ final class Interpreter: ObservableObject {
 
     private func openClient() {
         client?.cancel()
-        let client = TranslationClient(apiKey: apiKey, language: language.rawValue, transcribeSource: showOriginal)
+        let client = TranslationClient(apiKey: apiKey, language: language.rawValue, transcribeSource: showOriginal || assisting)
         client.onEvent = { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) }
         }
@@ -109,8 +141,13 @@ final class Interpreter: ObservableObject {
             audio.play(pcm)
         case .translated(let text):
             translation = String((translation + text).suffix(textLimit))
+            translated = String((translated + text).suffix(textLimit / 2))
+            waitForPause()
         case .heard(let text):
             original = String((original + text).suffix(textLimit))
+            heard = String((heard + text).suffix(textLimit / 2))
+            noteSpeaker(text)
+            waitForPause()
         case .warning(let message):
             problem = message
         case .closed(let failure):
@@ -144,6 +181,7 @@ final class Interpreter: ObservableObject {
         guard state == .listening, let client else { return stop() }
         state = .finishing
         level = 0
+        stopAssisting()
         finishTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(15))
             guard !Task.isCancelled else { return }
@@ -176,6 +214,7 @@ final class Interpreter: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = false
         level = 0
         interrupted = false
+        stopAssisting()
         state = .idle
         if let problem { self.problem = problem }
     }
@@ -183,6 +222,82 @@ final class Interpreter: ObservableObject {
     func clearText() {
         translation = ""
         original = ""
+        heard = ""
+        translated = ""
+        earlier = []
+        suggestions = []
+        suggestionProblem = nil
+    }
+
+    // MARK: - Suggestions
+
+    /// The user does not like the current options.
+    func otherSuggestions() {
+        requestSuggestions(rejecting: suggestions.map(\.say))
+    }
+
+    /// Asks once the speaker pauses; during a long monologue, every few seconds.
+    private func waitForPause() {
+        guard assisting, state == .listening else { return }
+        let since = unansweredSince ?? Date()
+        unansweredSince = since
+        let delay = Date().timeIntervalSince(since) > 8 ? 0 : 1.5
+        pauseTask?.cancel()
+        pauseTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.requestSuggestions()
+        }
+    }
+
+    private func requestSuggestions(rejecting rejected: [String] = []) {
+        guard assisting, state == .connecting || state == .listening else { return }
+        pauseTask?.cancel()
+        suggestionTask?.cancel()
+        unansweredSince = nil
+        let request = SuggestionClient.Request(
+            context: context, userLanguage: language.englishName, partnerLanguage: partnerLanguage.englishName,
+            heard: heard, translated: translated, earlier: earlier, rejected: rejected)
+        thinking = true
+        suggestionTask = Task { [weak self, apiKey] in
+            do {
+                let new = try await SuggestionClient.suggest(request, apiKey: apiKey)
+                guard !Task.isCancelled, let self else { return }
+                self.thinking = false
+                self.suggestionProblem = nil
+                // An empty list means there is nothing new to answer: what is on screen stays.
+                if !new.isEmpty {
+                    self.suggestions = new
+                    self.earlier = Array((self.earlier + new.map(\.say)).suffix(9))
+                }
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                self.thinking = false
+                self.suggestionProblem = error.localizedDescription
+            }
+        }
+    }
+
+    private func noteSpeaker(_ text: String) {
+        if Date().timeIntervalSince(lastHeard) > 1.5 { utterance = "" }
+        lastHeard = Date()
+        utterance = String((utterance + text).suffix(80))
+        userSpeaking = Speaker.isUser(utterance, language: language.rawValue, suggested: earlier)
+        speakerTask?.cancel()
+        speakerTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.userSpeaking = false
+        }
+    }
+
+    private func stopAssisting() {
+        pauseTask?.cancel()
+        suggestionTask?.cancel()
+        speakerTask?.cancel()
+        unansweredSince = nil
+        thinking = false
+        userSpeaking = false
     }
 
     // MARK: - Calls, Siri, plugging headphones in and out
