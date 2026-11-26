@@ -15,7 +15,7 @@ headphones while they are still talking.
 - Is built to keep translating with the screen locked.
 
 Built with SwiftUI, Metal, OpenAI's `gpt-realtime-translate` and, for the suggestions, `gpt-6-luna`. The app's
-interface is in Russian and it appears on the home screen as «Переводчик».
+interface is in Russian.
 
 ## Requirements
 
@@ -50,8 +50,8 @@ after 7 days; install it again with the same commands.
 4. Put your headphones in, tap the orb and hold the iPhone near the speaker.
 5. Tap the orb again to stop; the last sentence is still finished. The app also stops by itself after an hour.
 
-In suggestion mode the first sentences appear right away. New ones follow when the other person pauses, and
-«Другие варианты» asks for different ones. Say something in your own language, such as "ask whether they take cards",
+In suggestion mode the first sentences appear right away. New ones are written live, from the end of each sentence
+the other person says, usually before they pause. «Другие» asks for different ones. Say something in your own language, such as "ask whether they take cards",
 to get it in theirs. Your notes and the recognised speech are sent to OpenAI.
 
 The app does not recognise voices. It assumes you are speaking when it hears your language or a suggested sentence,

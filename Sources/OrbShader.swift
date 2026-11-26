@@ -81,14 +81,7 @@ enum OrbShader {
             + float3(shine * 0.75);
         body = min(body, float3(1.0));
 
-        // A halo that fades out before the edge of the view.
-        float3 halo = mix(float3(0.30, 0.40, 1.00), float3(1.00, 0.62, 0.12), gold);
-        float glow = exp(-max(0.0, len - radius) * 9.0) * (0.34 + level * 0.45 + energy * 0.2)
-            * (1.0 - smoothstep(0.82, 1.0, len));
-
-        float alpha = inside + (1.0 - inside) * glow;
-        float3 rgb = body * inside + halo * glow * (1.0 - inside);
-        return float4(rgb, alpha);   // premultiplied
+        return float4(body * inside, inside);   // premultiplied
     }
 
     struct OrbUniforms {

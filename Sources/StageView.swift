@@ -74,7 +74,8 @@ struct StageView<Orb: View>: View {
             .frame(width: screen.size.width, height: screen.size.height)
         }
         .background {
-            Aurora(gold: stage.userSpeaking, level: Double(stage.level))
+            Theme.background
+                .ignoresSafeArea()
                 .onTapGesture { typing = false }
         }
         .fontDesign(.rounded)
@@ -82,7 +83,7 @@ struct StageView<Orb: View>: View {
         .tint(accent)
         .animation(.smooth(duration: 0.45), value: stage.state)
         .animation(.smooth(duration: 0.35), value: suggest)
-        .animation(.smooth(duration: 0.35), value: stage.suggestions)
+        .animation(.smooth(duration: 0.25), value: stage.suggestions.count)
     }
 
     // MARK: - Top
@@ -92,7 +93,7 @@ struct StageView<Orb: View>: View {
             roundButton("trash", label: "Очистить текст", action: onClear)
                 .disabled(stage.translation.isEmpty && stage.original.isEmpty)
             Spacer()
-            Text("Переводчик")
+            Text("Dolmi")
                 .font(.headline)
             Spacer()
             roundButton("slider.horizontal.3", label: "Настройки", action: onSettings)
@@ -105,7 +106,7 @@ struct StageView<Orb: View>: View {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: 42, height: 42)
-                .glass(Circle())
+                .panel(Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -128,7 +129,7 @@ struct StageView<Orb: View>: View {
         .font(.callout.weight(.medium))
         .padding(.horizontal, 18)
         .padding(.vertical, 11)
-        .glass(Capsule())
+        .panel(Capsule())
     }
 
     private func languageMenu(_ title: String, selection: Binding<Language>, from languages: [Language]) -> some View {
@@ -152,7 +153,7 @@ struct StageView<Orb: View>: View {
             mode("С подсказками", symbol: "sparkles", value: true)
         }
         .padding(4)
-        .glass(Capsule())
+        .panel(Capsule())
     }
 
     private func mode(_ title: String, symbol: String, value: Bool) -> some View {
@@ -169,8 +170,7 @@ struct StageView<Orb: View>: View {
                 .background {
                     if selected {
                         Capsule()
-                            .fill(Theme.flow(gold: false))
-                            .shadow(color: Theme.blue.opacity(0.55), radius: 10)
+                            .fill(Theme.blue)
                             .matchedGeometryEffect(id: "mode", in: modeHighlight)
                     }
                 }
@@ -186,13 +186,12 @@ struct StageView<Orb: View>: View {
             Circle()
                 .fill(accent)
                 .frame(width: 8, height: 8)
-                .shadow(color: accent, radius: 6)
             Text(stage.assisting ? "\(language.name) ⇄ \(partner.name)" : "Любой язык → \(language.name)")
                 .font(.footnote.weight(.semibold))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .glass(Capsule())
+        .panel(Capsule())
     }
 
     /// What the suggestions are based on. Filled in before the session starts.
@@ -229,7 +228,7 @@ struct StageView<Orb: View>: View {
             }
         }
         .padding(16)
-        .glassCard()
+        .card()
     }
 
     // MARK: - Middle
@@ -254,15 +253,10 @@ struct StageView<Orb: View>: View {
                     .font(.system(size: showsPrompts ? 20 : 27, weight: .medium, design: .rounded))
                     .lineSpacing(5)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 24)
+                    .padding(.top, 8)
                     .textSelection(.enabled)
             }
             .defaultScrollAnchor(.bottom)
-            // Older lines fade into the dark.
-            .mask {
-                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22)],
-                               startPoint: .top, endPoint: .bottom)
-            }
             if stage.showOriginal && !stage.original.isEmpty {
                 ScrollView {
                     Text(stage.original)
@@ -289,7 +283,7 @@ struct StageView<Orb: View>: View {
                         Label("Другие", systemImage: "arrow.clockwise")
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .glass(Capsule())
+                            .panel(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Другие варианты")
@@ -302,7 +296,7 @@ struct StageView<Orb: View>: View {
             ScrollView {
                 VStack(spacing: 10) {
                     ForEach(Array(stage.suggestions.enumerated()), id: \.offset) { index, suggestion in
-                        card(suggestion, best: index == 0)
+                        suggestionCard(suggestion, best: index == 0)
                     }
                     if stage.suggestions.isEmpty {
                         Text(stage.thinking ? "Подбираю, что сказать…" : "Слушаю собеседника…")
@@ -310,7 +304,7 @@ struct StageView<Orb: View>: View {
                             .foregroundStyle(.white.opacity(0.5))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(16)
-                            .glassCard()
+                            .card()
                     }
                 }
             }
@@ -320,22 +314,27 @@ struct StageView<Orb: View>: View {
         }
     }
 
-    private func card(_ suggestion: Suggestion, best: Bool) -> some View {
+    private func suggestionCard(_ suggestion: Suggestion, best: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(suggestion.say)
                 .font(best ? .title2.weight(.bold) : .headline)
-            Text(suggestion.pronunciation)
-                .font(.callout)
-                .foregroundStyle(accent)
-            Text(suggestion.meaning)
-                .font(.footnote)
-                .foregroundStyle(.white.opacity(0.55))
+            // The lines arrive one after another while the answer is being written.
+            if !suggestion.pronunciation.isEmpty {
+                Text(suggestion.pronunciation)
+                    .font(.callout)
+                    .foregroundStyle(accent)
+            }
+            if !suggestion.meaning.isEmpty {
+                Text(suggestion.meaning)
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.55))
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .textSelection(.enabled)
         .padding(16)
-        .glassCard(edge: best ? Theme.flow(gold: stage.userSpeaking) : nil)
+        .card(edge: best ? accent : nil)
     }
 
     // MARK: - Bottom
@@ -355,7 +354,7 @@ struct StageView<Orb: View>: View {
             .foregroundStyle(Theme.warning)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .panel(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     /// The size of the orb's view; the sphere itself fills about two thirds of it.
@@ -377,7 +376,7 @@ struct StageView<Orb: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(buttonTitle)
-        // The halo around the sphere may overlap its neighbours.
+        // The view has room around the sphere for its movement; neighbours may use it.
         .padding(.vertical, -side * 0.07)
     }
 

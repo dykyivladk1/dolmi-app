@@ -75,10 +75,10 @@ struct SettingsView: View {
                     Text("Выключено: слушает микрофон iPhone, он лучше ловит собеседника. Включено: слушают наушники, качество звука по Bluetooth станет хуже.")
                 }
                 }
-                .listRowBackground(Color.white.opacity(0.07))
+                .listRowBackground(Theme.surface)
             }
             .scrollContentBackground(.hidden)
-            .background { Aurora() }
+            .background(Theme.background)
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -93,6 +93,6 @@ struct SettingsView: View {
         }
         .fontDesign(.rounded)
         .tint(Theme.cyan)
-        .presentationBackground(Theme.night)
+        .presentationBackground(Theme.background)
     }
 }

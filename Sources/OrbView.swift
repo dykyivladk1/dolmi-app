@@ -21,9 +21,8 @@ struct OrbView: View {
     }
 
     private var simple: some View {
-        let colours: [Color] = gold ? [Theme.gold, Theme.ember, Theme.night] : [Theme.cyan, Theme.blue, Theme.violet]
-        return Circle()
-            .fill(RadialGradient(colors: colours, center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 140))
+        Circle()
+            .fill(gold ? Theme.gold : Theme.blue)
             .scaleEffect(0.72 + 0.16 * CGFloat(level))
             .opacity(searching ? 0.65 : 1)
     }
