@@ -4,7 +4,7 @@ import UIKit
 /// Ties the microphone, the translation session and the headphones together.
 @MainActor
 final class Interpreter: ObservableObject {
-    enum State { case idle, connecting, listening, finishing }
+    typealias State = SessionState
 
     @Published private(set) var state = State.idle
     @Published private(set) var translation = ""
