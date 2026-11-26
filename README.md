@@ -1,26 +1,59 @@
-# Переводчик (Dolmetscher)
+# Dolmi
 
-iPhone-приложение: слушает немецкую речь и сразу говорит перевод на русском в наушники.
-Модель: `gpt-realtime-translate` (OpenAI), около $0,034 за минуту.
+A live interpreter for iPhone. It listens to the person talking to you and speaks the translation into your
+headphones while they are still talking.
 
-## Как пользоваться
+- Hears more than 70 languages and recognises the language by itself.
+- Speaks 13: Russian, English, German, Spanish, French, Italian, Portuguese, Chinese, Japanese, Korean, Hindi,
+  Indonesian and Vietnamese. You pick one on the main screen.
+- Shows the translation as text, and optionally the original next to it.
+- Is built to keep translating with the screen locked.
 
-1. Вставить ключ OpenAI в настройках (один раз). Скопировать на Mac, потом вставить на iPhone:
-   `printf %s "$OPENAI_API_KEY" | pbcopy`
-2. Вставить наушники, нажать «Старт», держать iPhone ближе к собеседнику.
-3. «Стоп» договаривает последнюю фразу и выключается. Само выключается через час.
+Built with SwiftUI and OpenAI's `gpt-realtime-translate`. The app's interface is in Russian and it appears on the
+home screen as «Переводчик».
 
-Нужен интернет. При слабой связи задержка сильно растёт.
+## Requirements
 
-## Установка на iPhone
+- iPhone with iOS 17 or later, and an internet connection (a slow one adds a lot of delay)
+- A Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
+- An OpenAI API key. Translation costs about $0.034 per minute (about $2 per hour); showing the original text costs
+  extra.
 
-    xcodegen generate
-    xcodebuild -project Dolmetscher.xcodeproj -scheme Dolmetscher -destination 'platform=iOS,name=Vlad' \
-      -derivedDataPath build -allowProvisioningUpdates build
-    xcrun devicectl device install app --device Vlad build/Build/Products/Debug-iphoneos/Dolmetscher.app
+## Install
 
-Подпись бесплатная (Personal Team), поэтому через 7 дней приложение перестаёт открываться: поставить заново теми же командами.
+In `project.yml`, set `DEVELOPMENT_TEAM` (and, if Xcode asks for it, `PRODUCT_BUNDLE_IDENTIFIER`) to your own.
+Then, with the iPhone connected and unlocked:
 
-## Проверка перевода без телефона
+```bash
+xcodegen generate
+xcodebuild -project Dolmetscher.xcodeproj -scheme Dolmetscher -destination 'generic/platform=iOS' \
+  -derivedDataPath build -allowProvisioningUpdates build
+xcrun devicectl device install app --device "<your iPhone's name>" \
+  build/Build/Products/Debug-iphoneos/Dolmetscher.app
+```
 
-Как запустить, написано в начале `tools/check/main.swift`.
+On the iPhone, turn on Developer Mode (Settings → Privacy & Security) and trust your developer profile
+(Settings → General → VPN & Device Management) if asked. With a free Apple developer account the app stops opening
+after 7 days; install it again with the same commands.
+
+## Use
+
+1. Paste your OpenAI key in the app's settings. It is stored only in the iPhone's keychain.
+2. Choose the language to translate into.
+3. Put your headphones in, tap «Старт» (Start) and hold the iPhone near the speaker.
+4. «Стоп» (Stop) lets the last sentence finish. The app also stops by itself after an hour.
+
+Speech that is already in the chosen language may produce no output. By default the iPhone's microphone listens,
+which picks up the other person better; the settings let you use the headphones' microphone instead.
+
+## Test without a phone
+
+`tools/check` sends a recording through the app's translation client from the Mac:
+
+```bash
+say -v Thomas -o french.wav --data-format=LEI16@24000 "Bonjour, comment allez-vous ?"
+swiftc -o check Sources/TranslationClient.swift tools/check/main.swift
+OPENAI_API_KEY=sk-... ./check french.wav translation.pcm en
+```
+
+The last argument is the language to translate into. The run costs a few cents.

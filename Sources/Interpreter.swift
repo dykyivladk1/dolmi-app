@@ -7,8 +7,8 @@ final class Interpreter: ObservableObject {
     enum State { case idle, connecting, listening, finishing }
 
     @Published private(set) var state = State.idle
-    @Published private(set) var russian = ""
-    @Published private(set) var german = ""
+    @Published private(set) var translation = ""
+    @Published private(set) var original = ""
     @Published private(set) var level: Float = 0
     @Published private(set) var headphones = true
     @Published var problem: String?
@@ -25,7 +25,8 @@ final class Interpreter: ObservableObject {
     private var finishTask: Task<Void, Never>?
     private var limitTask: Task<Void, Never>?
     private var apiKey = ""
-    private var showGerman = false
+    private var language = Language.ru
+    private var showOriginal = false
     private var useHeadsetMic = false
     private var interrupted = false
 
@@ -62,7 +63,8 @@ final class Interpreter: ObservableObject {
             return
         }
         guard state == .connecting else { return }
-        showGerman = UserDefaults.standard.bool(forKey: "showGerman")
+        language = UserDefaults.standard.string(forKey: "targetLanguage").flatMap(Language.init) ?? .ru
+        showOriginal = UserDefaults.standard.bool(forKey: "showOriginal")
         useHeadsetMic = UserDefaults.standard.bool(forKey: "useHeadsetMic")
         retries = 0
         interrupted = false
@@ -89,7 +91,7 @@ final class Interpreter: ObservableObject {
 
     private func openClient() {
         client?.cancel()
-        let client = TranslationClient(apiKey: apiKey, language: "ru", transcribeSource: showGerman)
+        let client = TranslationClient(apiKey: apiKey, language: language.rawValue, transcribeSource: showOriginal)
         client.onEvent = { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) }
         }
@@ -106,9 +108,9 @@ final class Interpreter: ObservableObject {
         case .audio(let pcm):
             audio.play(pcm)
         case .translated(let text):
-            russian = String((russian + text).suffix(textLimit))
+            translation = String((translation + text).suffix(textLimit))
         case .heard(let text):
-            german = String((german + text).suffix(textLimit))
+            original = String((original + text).suffix(textLimit))
         case .warning(let message):
             problem = message
         case .closed(let failure):
@@ -179,8 +181,8 @@ final class Interpreter: ObservableObject {
     }
 
     func clearText() {
-        russian = ""
-        german = ""
+        translation = ""
+        original = ""
     }
 
     // MARK: - Calls, Siri, plugging headphones in and out

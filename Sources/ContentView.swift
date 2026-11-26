@@ -2,25 +2,27 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var interpreter = Interpreter()
-    @AppStorage("showGerman") private var showGerman = false
+    @AppStorage("showOriginal") private var showOriginal = false
+    @AppStorage("targetLanguage") private var language = Language.ru
     @State private var showSettings = false
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
+                languagePicker
                 transcript
-                if showGerman && !interpreter.german.isEmpty { source }
+                if showOriginal && !interpreter.original.isEmpty { source }
                 notices
                 controls
             }
             .padding()
-            .navigationTitle("Немецкий → Русский")
+            .navigationTitle("Переводчик")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { interpreter.clearText() } label: { Image(systemName: "trash") }
                         .accessibilityLabel("Очистить текст")
-                        .disabled(interpreter.russian.isEmpty && interpreter.german.isEmpty)
+                        .disabled(interpreter.translation.isEmpty && interpreter.original.isEmpty)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
@@ -33,11 +35,25 @@ struct ContentView: View {
         }
     }
 
+    /// The spoken language needs no choice: the model recognises it. Only the language to translate into is picked.
+    private var languagePicker: some View {
+        HStack {
+            Text("Любой язык")
+            Image(systemName: "arrow.right")
+            Picker("Переводить на", selection: $language) {
+                ForEach(Language.allCases) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.menu)
+            .disabled(interpreter.state != .idle)
+        }
+        .foregroundStyle(.secondary)
+    }
+
     private var transcript: some View {
         ScrollView {
-            Text(interpreter.russian.isEmpty ? "Вставь наушники, нажми «Старт» и держи телефон ближе к собеседнику." : interpreter.russian)
-                .font(interpreter.russian.isEmpty ? .body : .title2)
-                .foregroundStyle(interpreter.russian.isEmpty ? .secondary : .primary)
+            Text(interpreter.translation.isEmpty ? "Вставь наушники, нажми «Старт» и держи телефон ближе к собеседнику." : interpreter.translation)
+                .font(interpreter.translation.isEmpty ? .body : .title2)
+                .foregroundStyle(interpreter.translation.isEmpty ? .secondary : .primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
         }
@@ -47,7 +63,7 @@ struct ContentView: View {
 
     private var source: some View {
         ScrollView {
-            Text(interpreter.german)
+            Text(interpreter.original)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -109,7 +125,7 @@ struct ContentView: View {
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("showGerman") private var showGerman = false
+    @AppStorage("showOriginal") private var showOriginal = false
     @AppStorage("useHeadsetMic") private var useHeadsetMic = false
     @State private var apiKey = Keychain.apiKey
 
@@ -129,7 +145,7 @@ struct SettingsView: View {
                     Text("Хранится только в связке ключей этого iPhone. Перевод стоит около $0,034 за минуту (≈ $2 в час).")
                 }
                 Section {
-                    Toggle("Показывать немецкий текст", isOn: $showGerman)
+                    Toggle("Показывать оригинал", isOn: $showOriginal)
                 } footer: {
                     Text("Распознавание оригинала оплачивается дополнительно.")
                 }

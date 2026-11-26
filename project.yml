@@ -16,7 +16,7 @@ targets:
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSMicrophoneUsageDescription: Микрофон нужен, чтобы слышать немецкую речь и переводить её на русский.
+        NSMicrophoneUsageDescription: Микрофон нужен, чтобы слышать речь и переводить её.
         UIBackgroundModes: [audio]
     settings:
       base:

@@ -21,7 +21,7 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Микрофон нужен, чтобы слышать немецкую речь и переводить её на русский.</string>
+	<string>Микрофон нужен, чтобы слышать речь и переводить её.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

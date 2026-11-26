@@ -1,16 +1,18 @@
 // Runs the app's own TranslationClient on the Mac: sends a recording in real time and saves the translation.
 //
 //   say -v Anna -o german.wav --data-format=LEI16@24000 "Guten Tag, wie geht es Ihnen?"
-//   swiftc -o check ../../Sources/TranslationClient.swift main.swift
-//   OPENAI_API_KEY=… ./check german.wav russian.pcm
+//   swiftc -o check Sources/TranslationClient.swift tools/check/main.swift      (from the project folder)
+//   OPENAI_API_KEY=… ./check german.wav translation.pcm ru
+//
+// The last argument is the language to translate into (see Sources/Language.swift), "ru" if left out.
 //
 // It costs a few cents (OpenAI bills per minute of audio).
 import AVFoundation
 import Foundation
 
 let arguments = CommandLine.arguments
-guard arguments.count == 3, let key = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], !key.isEmpty else {
-    print("usage: OPENAI_API_KEY=… check input.wav output.pcm")
+guard (3...4).contains(arguments.count), let key = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], !key.isEmpty else {
+    print("usage: OPENAI_API_KEY=… check input.wav output.pcm [language]")
     exit(2)
 }
 
@@ -29,11 +31,12 @@ input.append(Data(count: 24_000 * 2 * 8))        // silence, so the last sentenc
 let block = 4_800                                // 0.1 s
 var offset = 0
 var output = Data()
-var russian = ""
-var german = ""
+var translation = ""
+var original = ""
+let language = arguments.count == 4 ? arguments[3] : "ru"
 var firstSound: Double?
 var start = Date()
-let client = TranslationClient(apiKey: key, language: "ru", transcribeSource: true)
+let client = TranslationClient(apiKey: key, language: language, transcribeSource: true)
 
 client.onEvent = { event in
     switch event {
@@ -53,18 +56,18 @@ client.onEvent = { event in
         let loud = pcm.withUnsafeBytes { $0.bindMemory(to: Int16.self).contains { abs(Int($0)) > 400 } }
         if loud && firstSound == nil { firstSound = Date().timeIntervalSince(start) }
         output.append(pcm)
-    case .translated(let text): russian += text
-    case .heard(let text): german += text
+    case .translated(let text): translation += text
+    case .heard(let text): original += text
     case .warning(let message): print("warning: \(message)")
     case .closed(let failure):
         if let failure { print("failed: \(failure.message)") }
         try? output.write(to: URL(fileURLWithPath: arguments[2]))
-        print("german : \(german)")
-        print("russian: \(russian)")
-        print(String(format: "input speech %.1f s, translated audio %.1f s, first Russian sound after %@",
+        print("heard     : \(original)")
+        print("translated: \(translation)")
+        print(String(format: "input speech %.1f s, translated audio %.1f s, first translated sound after %@",
                      spoken, Double(output.count) / 48_000,
                      firstSound.map { String(format: "%.1f s", $0) } ?? "never"))
-        exit(failure == nil && !russian.isEmpty && firstSound != nil ? 0 : 1)
+        exit(failure == nil && !translation.isEmpty && firstSound != nil ? 0 : 1)
     }
 }
 client.connect()
